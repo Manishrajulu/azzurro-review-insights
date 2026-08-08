@@ -1,9 +1,35 @@
-node_modules/
+# Python
 __pycache__/
+*.py[cod]
 *.pyc
 *.sqlite3
-.env
+db.sqlite3
 venv/
-.env.local
+.venv/
+.env
+.env.*
+*.egg-info/
+pip-log.txt
+*.log
+
+# Node
+node_modules/
+dist/
+npm-debug.log*
+
+# Frontend build
+frontend/node_modules/
+frontend/dist/
+
+# IDE
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Project data (scraped reviews — keep .gitkeep)
 data/raw/*.json
 !data/raw/.gitkeep
+
+# Claude Code internal
+.claude/
