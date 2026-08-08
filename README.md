@@ -49,6 +49,19 @@ React Dashboard (Vite)
 
 ## Setup
 
+### Prerequisites
+
+- **Redis** — required for Celery broker and result backend.
+
+  | OS | Install command |
+  |---|---|
+  | macOS | `brew install redis` |
+  | Windows | Download [Memurai](https://www.memurai.com/) (recommended) or [Redis for Windows](https://github.com/microsoftarchive/redis/releases) |
+  | Ubuntu/Debian | `sudo apt install redis-server` |
+  | WSL2 | `sudo apt install redis-server` then `sudo service redis-server start` |
+
+  Start Redis with `redis-server` (or `memurai-server` on Windows). Verify it's running: `redis-cli ping` should return `PONG`.
+
 ### 1. Backend
 
 ```bash
