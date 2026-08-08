@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { getReviews, getWeeklyStats, getTopicsSummary } from './api'
 import StatCards from './components/StatCards'
 import PropertyBreakdown from './components/PropertyBreakdown'
@@ -23,7 +23,8 @@ export default function Dashboard() {
   const [loadingReviews, setLoadingReviews] = useState(true)
 
   const [pendingReviews, setPendingReviews] = useState(0)
-  const [lastCount, setLastCount] = useState(null)
+  const lastCountRef = useRef(null)
+  const pageRef = useRef(1)
 
   const fetchStats = useCallback(async () => {
     setLoadingStats(true)
@@ -60,33 +61,33 @@ export default function Dashboard() {
         previous: data.previous,
         page: pg,
       })
-      // Detect new reviews by comparing total count
-      if (lastCount !== null && data.count > lastCount) {
-        setPendingReviews((prev) => prev + (data.count - lastCount))
+      // Detect new reviews: compare current DB count against last known count
+      if (lastCountRef.current !== null && data.count > lastCountRef.current) {
+        setPendingReviews(data.count - lastCountRef.current)
       }
-      setLastCount(data.count)
+      lastCountRef.current = data.count
     } catch {
       setReviews([])
       setPagination(null)
     } finally {
       setLoadingReviews(false)
     }
-  }, [filters, lastCount])
+  }, [filters])
 
   const handleRefresh = useCallback(() => {
     fetchStats()
     fetchTopics()
-    fetchReviews(page)
+    fetchReviews(pageRef.current)
     setPendingReviews(0)
-  }, [fetchStats, fetchTopics, fetchReviews, page])
+  }, [fetchStats, fetchTopics, fetchReviews])
 
   // Poll every 30 seconds to detect new reviews
   useEffect(() => {
     const interval = setInterval(() => {
-      fetchReviews(page)
+      fetchReviews(pageRef.current)
     }, 30000)
     return () => clearInterval(interval)
-  }, [fetchReviews, page])
+  }, [fetchReviews])
 
   useEffect(() => {
     fetchStats()
@@ -98,17 +99,20 @@ export default function Dashboard() {
 
   useEffect(() => {
     setPage(1)
+    pageRef.current = 1
     fetchReviews(1)
   }, [fetchReviews])
 
   const handlePageChange = (newPage) => {
     setPage(newPage)
+    pageRef.current = newPage
     fetchReviews(newPage)
   }
 
   const handleFilterChange = (newFilters) => {
     setFilters(newFilters)
     setPage(1)
+    pageRef.current = 1
   }
 
   return (

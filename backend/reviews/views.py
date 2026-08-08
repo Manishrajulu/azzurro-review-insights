@@ -133,7 +133,7 @@ class TopicSummaryView(APIView):
     Topic frequency breakdown.
 
     Query params:
-      date_from  — YYYY-MM-DD (optional, default last 7 days)
+      date_from  — YYYY-MM-DD (optional, default last 90 days)
       date_to    — YYYY-MM-DD (optional)
       sentiment  — positive / neutral / negative (optional)
     """
