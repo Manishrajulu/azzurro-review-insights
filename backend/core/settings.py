@@ -39,6 +39,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'rest_framework',
     'corsheaders',
+    'django_celery_beat',
     'reviews',
 ]
 
@@ -134,3 +135,20 @@ CORS_ALLOWED_ORIGINS = [
     "http://localhost:5173",
     "http://localhost:5174",
 ]
+
+# ---------------------------------------------------------------------------
+# Celery + Celery Beat
+# ---------------------------------------------------------------------------
+CELERY_BROKER_URL = 'redis://localhost:6379/0'
+CELERY_RESULT_BACKEND = 'redis://localhost:6379/0'
+CELERY_BEAT_SCHEDULER = 'django_celery_beat.schedulers:DatabaseScheduler'
+CELERY_WORKER_POOL = 'solo'
+
+CELERY_BEAT_SCHEDULE = {
+    "scrape-and-import-reviews-every-15-min": {
+        "task": "reviews.tasks.scrape_and_import_reviews",
+        "schedule": 900.0,
+    },
+}
+
+

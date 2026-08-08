@@ -5,6 +5,7 @@ import PropertyBreakdown from './components/PropertyBreakdown'
 import TopicBreakdown from './components/TopicBreakdown'
 import ReviewFeed from './components/ReviewFeed'
 import Filters from './components/Filters'
+import { RefreshCw, X } from 'lucide-react'
 
 const DEFAULT_FILTERS = { property: '', sentiment: '', date_from: '', date_to: '' }
 
@@ -20,6 +21,9 @@ export default function Dashboard() {
   const [loadingStats, setLoadingStats] = useState(true)
   const [loadingTopics, setLoadingTopics] = useState(true)
   const [loadingReviews, setLoadingReviews] = useState(true)
+
+  const [pendingReviews, setPendingReviews] = useState(0)
+  const [lastCount, setLastCount] = useState(null)
 
   const fetchStats = useCallback(async () => {
     setLoadingStats(true)
@@ -56,13 +60,33 @@ export default function Dashboard() {
         previous: data.previous,
         page: pg,
       })
+      // Detect new reviews by comparing total count
+      if (lastCount !== null && data.count > lastCount) {
+        setPendingReviews((prev) => prev + (data.count - lastCount))
+      }
+      setLastCount(data.count)
     } catch {
       setReviews([])
       setPagination(null)
     } finally {
       setLoadingReviews(false)
     }
-  }, [filters])
+  }, [filters, lastCount])
+
+  const handleRefresh = useCallback(() => {
+    fetchStats()
+    fetchTopics()
+    fetchReviews(page)
+    setPendingReviews(0)
+  }, [fetchStats, fetchTopics, fetchReviews, page])
+
+  // Poll every 30 seconds to detect new reviews
+  useEffect(() => {
+    const interval = setInterval(() => {
+      fetchReviews(page)
+    }, 30000)
+    return () => clearInterval(interval)
+  }, [fetchReviews, page])
 
   useEffect(() => {
     fetchStats()
@@ -89,6 +113,34 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen bg-[#f8fafc]">
+      {/* New reviews banner */}
+      {pendingReviews > 0 && (
+        <div className="fixed top-0 left-0 right-0 z-50 bg-[#0f2a4d] text-white px-6 py-3 flex items-center justify-between shadow-lg">
+          <div className="flex items-center gap-3">
+            <div className="w-2 h-2 rounded-full bg-[#e01858] animate-pulse" />
+            <p className="text-sm font-medium">
+              {pendingReviews} new review{pendingReviews !== 1 ? 's' : ''} detected
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleRefresh}
+              className="flex items-center gap-2 px-4 py-1.5 bg-[#e01858] rounded-lg text-sm font-medium hover:opacity-90 transition-opacity"
+            >
+              <RefreshCw size={14} />
+              Refresh
+            </button>
+            <button
+              onClick={() => setPendingReviews(0)}
+              className="p-1.5 hover:bg-white/10 rounded-lg transition-colors"
+              title="Dismiss"
+            >
+              <X size={16} />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Header */}
       <header className="bg-[#0f2a4d] text-white">
         <div className="max-w-7xl mx-auto px-6 py-6">

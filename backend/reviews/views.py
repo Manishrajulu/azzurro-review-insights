@@ -143,8 +143,8 @@ class TopicSummaryView(APIView):
         date_from_str = request.query_params.get("date_from")
         date_to_str = request.query_params.get("date_to")
 
-        # Default to last 7 days
-        date_from = date_from_str if date_from_str else (today - timedelta(days=7))
+        # Default to last 90 days
+        date_from = date_from_str if date_from_str else (today - timedelta(days=90))
         date_to = date_to_str if date_to_str else today
 
         qs = Review.objects.filter(

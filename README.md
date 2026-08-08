@@ -41,7 +41,7 @@ React Dashboard (Vite)
 |---|---|
 | Scraper | Python 3.11 + Playwright + playwright-stealth |
 | Database | SQLite (Django ORM) |
-| Backend | Django 5 + Django REST Framework |
+| Backend | Django 6 + Django REST Framework |
 | Frontend | React 19 + Vite + Tailwind CSS v4 + Recharts + Lucide React |
 | Fonts | Fraunces (headings) + Poppins (body) |
 
@@ -60,7 +60,7 @@ python -m venv venv
 # source venv/bin/activate    # macOS/Linux
 
 # Install dependencies
-pip install django djangorestframework django-cors-headers
+pip install django djangorestframework django-cors-headers celery django-celery-beat redis
 
 # Apply migrations and seed properties
 python manage.py migrate
@@ -113,16 +113,32 @@ python scraper.py
 ## End-to-end run
 
 ```bash
-# Terminal 1 — Backend
+# Terminal 1 — Redis
+redis-server
+
+# Terminal 2 — Django
 cd backend
 .\venv\Scripts\activate
 python manage.py runserver
 
-# Terminal 2 — Frontend
+# Terminal 3 — Celery worker (--pool=solo required on Windows)
+cd backend
+.\venv\Scripts\activate
+celery -A core worker -l info --pool=solo
+
+# Terminal 4 — Celery Beat (runs scrape+import every 15 minutes)
+cd backend
+.\venv\Scripts\activate
+celery -A core beat -l info
+
+# Terminal 5 — Frontend
 cd frontend
 npm run dev
+
 # Open http://localhost:5173 in your browser
 ```
+
+The dashboard polls for new reviews every 30 seconds automatically.
 
 ---
 
@@ -152,7 +168,7 @@ Topic frequency breakdown.
 
 | Param | Description |
 |---|---|
-| `date_from` | Start date, YYYY-MM-DD (default: 7 days ago) |
+| `date_from` | Start date, YYYY-MM-DD (default: 90 days ago) |
 | `date_to` | End date, YYYY-MM-DD (default: today) |
 | `sentiment` | `positive`, `neutral`, or `negative` |
 
@@ -164,7 +180,7 @@ Returns a list of `{ topic, count, percentage }` sorted by count descending.
 
 Booking.com renders reviews entirely via client-side JavaScript. The scraper works as follows:
 
-1. **Browser launch** — Playwright launches a headless Chromium browser with `playwright-stealth` evasions applied (hides `navigator.webdriver`, spoofs `navigator.plugins`, etc.).
+1. **Browser launch** — Playwright launches a headless Chromium browser with evasions applied (hides `navigator.webdriver`, spoofs `navigator.plugins`, etc.).
 
 2. **CloudFlare challenge** — Booking.com is protected by CloudFlare Bot Management. The stealth plugin partially evades detection; the initial page load succeeds and CloudFlare issues a challenge token (`?chal_t=...`) in the URL.
 
@@ -236,7 +252,7 @@ A review can match multiple topics. Matching is case-insensitive substring on th
 
 2. **No incremental updates** — The scraper re-collects all reviews each run. For a property with thousands of reviews, this takes minutes and generates thousands of API requests. A production version would track the last-scraped review date and only fetch new reviews.
 
-3. **No scheduled scraping** — The scraper is a manual script. In production, this would be a Celery Beat job running on a schedule.
+3. **No scheduled scraping** — The scraper is a manual script. Celery Beat is set up to run it every 15 minutes.
 
 4. **SQLite in production** — Fine for a trial/demo, but SQLite has write concurrency limits. A production system with multiple users and a scraper running on a schedule would need PostgreSQL.
 
@@ -254,11 +270,9 @@ A review can match multiple topics. Matching is case-insensitive substring on th
 
 - **LLM-based topic/sentiment classification** — Replace keyword matching with a small, fast LLM (e.g., Groq with Llama 3) for significantly more accurate and context-aware tagging.
 
-- **Scheduled scraping** — Celery Beat job running nightly. Alert if the scraper returns 0 new reviews (silent failure detection).
-
 - **PostgreSQL + Docker Compose** — The SQLite swap is a one-line change in `settings.py`. Docker Compose would make the full stack runnable anywhere with `docker compose up`.
 
-- **Real-time "new reviews" indicator** — Show ops staff how many new negative reviews arrived since their last login.
+- **Real-time WebSocket push** — Replace 30-second polling with Django Channels + Redis WebSocket push so the banner appears instantly when new reviews are scraped.
 
 - **Review response tracking** — Whether management has responded to a negative review. Shows in the feed.
 
@@ -266,4 +280,4 @@ A review can match multiple topics. Matching is case-insensitive substring on th
 
 - **Alerting on rating drops** — If a property's 7-day rolling average drops below a threshold, send an email/Slack notification.
 
-- **Better date picker UX** — The current date range filter passes raw ISO dates. A dedicated calendar range picker with preset options (last 7 days, last 30 days, last 90 days, custom) would be more user-friendly for non-technical ops staff.
+- **Better date picker UX** — A dedicated calendar range picker with preset options (last 7 days, last 30 days, last 90 days, custom) would be more user-friendly for non-technical ops staff.

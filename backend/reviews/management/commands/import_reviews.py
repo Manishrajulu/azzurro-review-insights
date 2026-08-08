@@ -86,6 +86,84 @@ def classify_sentiment(rating: float) -> str:
 
 
 # ---------------------------------------------------------------------------
+# Reusable import logic — used by both the management command and Celery tasks
+# ---------------------------------------------------------------------------
+def do_import(dry_run=False, broadcast=False):
+    """
+    Read JSON files from data/raw/, classify sentiment and topics,
+    and insert new reviews into the database via get_or_create.
+
+    Returns the count of newly inserted reviews.
+    If broadcast=True, sends a WebSocket notification via Django Channels.
+    """
+    # Find data/raw/ relative to project root
+    project_root = Path(__file__).resolve().parents[4]
+    raw_dir = project_root / "data" / "raw"
+
+    if not raw_dir.exists():
+        return 0
+
+    json_files = sorted(raw_dir.glob("*.json"))
+    if not json_files:
+        return 0
+
+    total_new = 0
+
+    for json_path in json_files:
+        slug = json_path.stem
+
+        try:
+            property_obj = Property.objects.get(slug=slug)
+        except Property.DoesNotExist:
+            continue
+
+        with open(json_path, "r", encoding="utf-8") as f:
+            reviews = json.load(f)
+
+        for review_data in reviews:
+            rating = review_data.get("rating")
+            review_text = review_data.get("review_text", "")
+            review_date_str = review_data.get("review_date", "")
+            reviewer_name = review_data.get("reviewer_name", "Anonymous") or "Anonymous"
+
+            raw_hash = review_data.get("raw_hash")
+            if not raw_hash:
+                key = f"{slug}|{reviewer_name}|{review_date_str}|{review_text[:50]}"
+                raw_hash = hashlib.sha256(key.encode()).hexdigest()
+
+            sentiment = classify_sentiment(rating)
+            topics = classify_topics(review_text)
+
+            if dry_run:
+                continue
+
+            _, created = Review.objects.get_or_create(
+                raw_hash=raw_hash,
+                defaults={
+                    "property": property_obj,
+                    "reviewer_name": reviewer_name,
+                    "rating": rating,
+                    "review_text": review_text,
+                    "review_date": review_date_str,
+                    "sentiment": sentiment,
+                    "topics": topics,
+                },
+            )
+
+            if created:
+                total_new += 1
+
+    if broadcast and total_new > 0:
+        try:
+            from reviews.tasks import broadcast_new_reviews
+            broadcast_new_reviews(total_new)
+        except Exception:
+            pass  # Non-fatal — don't fail the import if Channels is unavailable
+
+    return total_new
+
+
+# ---------------------------------------------------------------------------
 # Management command
 # ---------------------------------------------------------------------------
 class Command(BaseCommand):
@@ -101,7 +179,6 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         dry_run = options["dry_run"]
 
-        # Find data/raw/ relative to project root
         project_root = Path(__file__).resolve().parents[4]
         raw_dir = project_root / "data" / "raw"
 
@@ -122,9 +199,8 @@ class Command(BaseCommand):
         per_property = {}
 
         for json_path in json_files:
-            slug = json_path.stem  # filename without .json
+            slug = json_path.stem
 
-            # Look up property
             try:
                 property_obj = Property.objects.get(slug=slug)
             except Property.DoesNotExist:
@@ -151,20 +227,17 @@ class Command(BaseCommand):
                 review_date_str = review_data.get("review_date", "")
                 reviewer_name = review_data.get("reviewer_name", "Anonymous") or "Anonymous"
 
-                # Compute dedup hash if not present
                 raw_hash = review_data.get("raw_hash")
                 if not raw_hash:
                     key = f"{slug}|{reviewer_name}|{review_date_str}|{review_text[:50]}"
                     raw_hash = hashlib.sha256(key.encode()).hexdigest()
 
-                # Classify
                 sentiment = classify_sentiment(rating)
                 topics = classify_topics(review_text)
 
                 if dry_run:
                     continue
 
-                # get_or_create returns (object, created)
                 _, created = Review.objects.get_or_create(
                     raw_hash=raw_hash,
                     defaults={
@@ -191,7 +264,6 @@ class Command(BaseCommand):
                 f"  {new_count} new, {dup_count} duplicate (already in DB)"
             )
 
-        # Summary
         self.stdout.write(f"\n{'='*60}")
         self.stdout.write(f"Import complete")
         self.stdout.write(f"  Total processed: {total_processed}")
