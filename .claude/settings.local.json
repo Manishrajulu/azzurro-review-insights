@@ -15,7 +15,12 @@
       "Bash(taskkill //F //IM python.exe)",
       "Bash(taskkill //F //IM node.exe)",
       "Bash(pip install *)",
-      "Bash(python *)"
+      "Bash(python *)",
+      "Bash(curl -s \"http://localhost:8000/api/reviews/?page=1\")",
+      "Bash(curl -s \"http://localhost:8000/api/topics/summary/\")",
+      "Bash(wait)",
+      "Bash(curl -s \"http://localhost:8000/api/reviews/?property=potts-point&sentiment=negative&date_from=2026-07-01\")",
+      "Bash(curl -s \"http://localhost:8000/api/topics/summary/?sentiment=negative&date_from=2026-07-01\")"
     ]
   }
 }
