@@ -161,7 +161,7 @@ export default function ReviewFeed({ reviews, loading, onPage, pagination }) {
       {pagination && (pagination.next || pagination.previous) && (
         <div className="flex items-center justify-center gap-3 mt-4">
           <button
-            onClick={() => onPage((p) => Math.max(1, p - 1))}
+            onClick={() => onPage(Math.max(1, pagination.page - 1))}
             disabled={!pagination.previous}
             className="px-4 py-2 text-sm font-medium rounded-lg border border-[#e8dcc4] text-[#0f2a4d] disabled:opacity-30 hover:bg-[#fff0f5] disabled:hover:bg-transparent transition-colors"
           >
@@ -171,7 +171,7 @@ export default function ReviewFeed({ reviews, loading, onPage, pagination }) {
             Page {pagination.page}
           </span>
           <button
-            onClick={() => onPage((p) => p + 1)}
+            onClick={() => onPage(pagination.page + 1)}
             disabled={!pagination.next}
             className="px-4 py-2 text-sm font-medium rounded-lg border border-[#e8dcc4] text-[#0f2a4d] disabled:opacity-30 hover:bg-[#fff0f5] disabled:hover:bg-transparent transition-colors"
           >

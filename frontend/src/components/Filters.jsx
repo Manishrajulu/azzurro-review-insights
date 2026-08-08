@@ -17,21 +17,26 @@ const SENTIMENTS = [
 ]
 
 function DateRange({ date_from, date_to, onChange }) {
-  const [from, setFrom] = useState(date_from || '')
-  const [to, setTo] = useState(date_to || '')
+  // Initialize local state directly from props, not via useState(initialiser)
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
 
+  // Sync when props change
   useEffect(() => {
     setFrom(date_from || '')
     setTo(date_to || '')
   }, [date_from, date_to])
 
   const handleFrom = (v) => {
-    setFrom(v)
-    onChange({ date_from: v, date_to: to })
+    const clean = v || ''
+    setFrom(clean)
+    onChange({ date_from: clean, date_to: to || '' })
   }
+
   const handleTo = (v) => {
-    setTo(v)
-    onChange({ date_from: from, date_to: v })
+    const clean = v || ''
+    setTo(clean)
+    onChange({ date_from: from || '', date_to: clean })
   }
 
   return (
@@ -102,7 +107,7 @@ export default function Filters({ filters, onChange }) {
           label="Property"
           value={filters.property || ''}
           options={PROPERTIES}
-          onChange={(v) => onChange({ ...filters, property: v })}
+          onChange={(v) => onChange({ ...filters, property: v, date_from: '', date_to: '' })}
         />
         <Select
           label="Sentiment"
