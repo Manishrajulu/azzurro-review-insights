@@ -20,7 +20,13 @@
       "Bash(curl -s \"http://localhost:8000/api/topics/summary/\")",
       "Bash(wait)",
       "Bash(curl -s \"http://localhost:8000/api/reviews/?property=potts-point&sentiment=negative&date_from=2026-07-01\")",
-      "Bash(curl -s \"http://localhost:8000/api/topics/summary/?sentiment=negative&date_from=2026-07-01\")"
+      "Bash(curl -s \"http://localhost:8000/api/topics/summary/?sentiment=negative&date_from=2026-07-01\")",
+      "WebFetch(domain:www.azzurrohotels.com)",
+      "Bash(curl -s https://www.azzurrohotels.com/)",
+      "Bash(curl -s \"https://www.azzurrohotels.com/_next/static/chunks/1132tw2e48d2d.css\")",
+      "Bash(grep -E \"#[0-9a-fA-F]{3,8}|--[a-z]|#[0-9a-fA-F]{6}\")",
+      "Bash(curl -s \"https://www.azzurrohotels.com/_next/static/chunks/110joan~vmb~m.css\")",
+      "Bash(curl -s http://localhost:8000/api/stats/weekly/)"
     ]
   }
 }
